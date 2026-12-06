@@ -50,8 +50,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -333,17 +331,8 @@ private fun ToneArm(
     } else {
         0f
     }
-    val armAngle by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (needleDown) 12f + progress * 18f else 0f,
-        animationSpec = tween(180),
-        label = "toneArmAngle"
-    )
     Box(
         modifier = modifier
-            .graphicsLayer {
-                rotationZ = armAngle
-                transformOrigin = TransformOrigin(0.70f, 0.12f)
-            }
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { onToggle() })
             }
@@ -370,17 +359,25 @@ private fun ToneArm(
                 radius = 10.dp.toPx(),
                 center = androidx.compose.ui.geometry.Offset(w * 0.70f, h * 0.12f)
             )
+            val stylus = if (needleDown) {
+                androidx.compose.ui.geometry.Offset(
+                    w * (0.40f + progress * 0.20f),
+                    h * (0.82f - progress * 0.12f)
+                )
+            } else {
+                androidx.compose.ui.geometry.Offset(w * 0.94f, h * 0.45f)
+            }
             drawLine(
                 color = Color(0xFF77736C),
                 start = androidx.compose.ui.geometry.Offset(w * 0.70f, h * 0.12f),
-                end = androidx.compose.ui.geometry.Offset(w * 0.38f, h * 0.83f),
+                end = stylus,
                 strokeWidth = 5.dp.toPx(),
                 cap = androidx.compose.ui.graphics.StrokeCap.Round
             )
             drawCircle(
                 Color(0xFFB8B4AB),
                 radius = 8.dp.toPx(),
-                center = androidx.compose.ui.geometry.Offset(w * 0.38f, h * 0.83f)
+                center = stylus
             )
         }
     }
