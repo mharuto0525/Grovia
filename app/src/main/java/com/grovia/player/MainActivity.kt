@@ -219,8 +219,7 @@ private fun GroviaScreen(
                     onClick = onPlayPause
                 )
                 ToneArm(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(end = 2.dp, top = 14.dp)
-                        .size(140.dp),
+                    modifier = Modifier.fillMaxSize(),
                     needleDown = playing,
                     positionMs = positionMs,
                     durationMs = durationMs,
@@ -332,52 +331,96 @@ private fun ToneArm(
     } else {
         0f
     }
+
     Box(
         modifier = modifier
-            .pointerInput(Unit) {
-                detectTapGestures(onTap = { onToggle() })
-            }
-            .pointerInput(durationMs) {
+            .pointerInput(durationMs, positionMs) {
                 var dragPosition = positionMs
                 detectDragGestures(
                     onDragStart = { dragPosition = positionMs },
                     onDrag = { change, dragAmount ->
                         change.consume()
                         if (durationMs > 0L) {
-                            dragPosition = (dragPosition + (dragAmount.x * durationMs / 140f).toLong())
+                            dragPosition = (dragPosition +
+                                (dragAmount.x * durationMs / (size.width * 0.52f)).toLong())
                                 .coerceIn(0L, durationMs)
                             onSeek(dragPosition)
                         }
                     }
                 )
             }
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { onToggle() })
+            }
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            drawCircle(
-                Color(0xFFB8B4AB),
-                radius = 10.dp.toPx(),
-                center = androidx.compose.ui.geometry.Offset(w * 0.70f, h * 0.12f)
+            val recordRadius = minOf(size.width * 0.46f, size.height / 2f)
+            val centerX = size.width / 2f
+            val centerY = size.height / 2f
+
+            // Fixed pivot sits just beyond the record's upper-right edge.
+            val pivot = androidx.compose.ui.geometry.Offset(
+                centerX + recordRadius * 0.91f,
+                centerY - recordRadius * 0.91f
             )
-            val stylus = if (needleDown) {
-                androidx.compose.ui.geometry.Offset(
-                    w * (0.60f - progress * 0.20f),
-                    h * (0.68f + progress * 0.12f)
-                )
+
+            // The stylus travels along the same groove from the outside toward the label.
+            val grooveRadius = if (needleDown) {
+                recordRadius * (0.78f - progress * 0.43f)
             } else {
-                androidx.compose.ui.geometry.Offset(w * 0.94f, h * 0.45f)
+                recordRadius * 0.96f
             }
+            val stylus = androidx.compose.ui.geometry.Offset(
+                centerX + grooveRadius * 0.7071f,
+                centerY - grooveRadius * 0.7071f
+            )
+
+            // Draw a dark edge and a bright metal surface so the arm remains visible
+            // against both the black vinyl and the light background.
+            drawLine(
+                color = Color(0xFF55524D),
+                start = pivot,
+                end = stylus,
+                strokeWidth = 13.dp.toPx(),
+                cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
+            drawLine(
+                color = Color(0xFFD4D0C8),
+                start = pivot,
+                end = stylus,
+                strokeWidth = 8.dp.toPx(),
+                cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
+
+            // Pivot housing.
+            drawCircle(Color(0xFF77736C), radius = 19.dp.toPx(), center = pivot)
+            drawCircle(Color(0xFFD8D4CC), radius = 14.dp.toPx(), center = pivot)
+            drawCircle(Color(0xFF8E8A82), radius = 5.dp.toPx(), center = pivot)
+
+            // Headshell and needle tip.
             drawLine(
                 color = Color(0xFF77736C),
-                start = androidx.compose.ui.geometry.Offset(w * 0.70f, h * 0.12f),
-                end = stylus,
-                strokeWidth = 5.dp.toPx(),
+                start = stylus,
+                end = androidx.compose.ui.geometry.Offset(
+                    stylus.x - 12.dp.toPx(),
+                    stylus.y + 12.dp.toPx()
+                ),
+                strokeWidth = 18.dp.toPx(),
+                cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
+            drawLine(
+                color = Color(0xFFE5E1D9),
+                start = stylus,
+                end = androidx.compose.ui.geometry.Offset(
+                    stylus.x - 12.dp.toPx(),
+                    stylus.y + 12.dp.toPx()
+                ),
+                strokeWidth = 12.dp.toPx(),
                 cap = androidx.compose.ui.graphics.StrokeCap.Round
             )
             drawCircle(
-                Color(0xFFB8B4AB),
-                radius = 8.dp.toPx(),
+                color = Color(0xFF262626),
+                radius = 3.dp.toPx(),
                 center = stylus
             )
         }
