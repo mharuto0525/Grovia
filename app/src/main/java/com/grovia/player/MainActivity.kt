@@ -2,7 +2,7 @@ package com.grovia.player
 
 import android.content.ComponentName
 import android.content.Intent
-import android.media.MediaMetadata
+import android.graphics.Bitmap
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.os.Bundle
@@ -28,14 +28,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,9 +53,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 private val Paper = Color(0xFFF1EEE6)
 private val Ink = Color(0xFF171717)
@@ -58,12 +60,22 @@ private val Muted = Color(0xFF77736C)
 
 class MainActivity : ComponentActivity() {
     private var controller: MediaController? = null
+    private var connected by mutableStateOf(false)
+    private var playing by mutableStateOf(false)
+    private var trackTitle by mutableStateOf("Grovia")
+    private var artist by mutableStateOf("音楽を再生してください")
+    private var artwork by mutableStateOf<Bitmap?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
                 GroviaScreen(
+                    connected = connected,
+                    playing = playing,
+                    trackTitle = trackTitle,
+                    artist = artist,
+                    artwork = artwork,
                     onOpenAccess = {
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                     },
@@ -88,8 +100,24 @@ class MainActivity : ComponentActivity() {
                 ComponentName(this, GroviaNotificationListener::class.java)
             )
             controller = sessions.firstOrNull()
+            connected = controller != null
+            val state = controller?.playbackState?.state
+            playing = state == android.media.session.PlaybackState.STATE_PLAYING ||
+                state == android.media.session.PlaybackState.STATE_BUFFERING
+            val metadata = controller?.metadata
+            trackTitle = metadata?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)
+                ?: if (connected) "再生中の音楽" else "Grovia"
+            artist = metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)
+                ?: if (connected) "" else "音楽を再生してください"
+            artwork = metadata?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)
+                ?: metadata?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ART)
         } catch (_: SecurityException) {
             controller = null
+            connected = false
+            playing = false
+            trackTitle = "Grovia"
+            artist = "通知へのアクセスを許可してください"
+            artwork = null
         }
     }
 
@@ -103,26 +131,30 @@ class MainActivity : ComponentActivity() {
         } else {
             active.transportControls.play()
         }
+        window.decorView.postDelayed({ refreshController() }, 350)
     }
 }
 
-@androidx.compose.runtime.Composable
+@Composable
 private fun GroviaScreen(
+    connected: Boolean,
+    playing: Boolean,
+    trackTitle: String,
+    artist: String,
+    artwork: Bitmap?,
     onOpenAccess: () -> Unit,
     onPlayPause: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onRefresh: () -> Unit
 ) {
-    var playing by remember { mutableStateOf(false) }
-    var connected by remember { mutableStateOf(false) }
-    var trackTitle by remember { mutableStateOf("Grovia") }
-    var artist by remember { mutableStateOf("音楽を再生してください") }
-    var artwork by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-    var rotation by remember { mutableStateOf(0f) }
+    var rotationTarget by remember { mutableFloatStateOf(0f) }
     val displayedRotation by animateFloatAsState(
-        targetValue = rotation,
-        animationSpec = tween(durationMillis = if (playing) 12000 else 1100, easing = LinearEasing),
+        targetValue = rotationTarget,
+        animationSpec = tween(
+            durationMillis = if (playing) 12000 else 900,
+            easing = LinearEasing
+        ),
         label = "recordRotation"
     )
 
@@ -130,6 +162,14 @@ private fun GroviaScreen(
         while (true) {
             onRefresh()
             delay(1200)
+        }
+    }
+    LaunchedEffect(playing) {
+        if (playing) {
+            while (true) {
+                rotationTarget += 360f
+                delay(12000)
+            }
         }
     }
 
@@ -178,16 +218,15 @@ private fun GroviaScreen(
                 ControlPill("Next", Modifier.weight(1f), onNext)
             }
             Spacer(Modifier.height(18.dp))
-            androidx.compose.material3.TextButtonCompat(
-                label = "通知アクセス設定",
-                onClick = onOpenAccess
-            )
+            TextButton(onClick = onOpenAccess) {
+                Text("通知アクセス設定", color = Muted, fontSize = 12.sp)
+            }
         }
     }
 }
 
-@androidx.compose.runtime.Composable
-private fun VinylRecord(modifier: Modifier, artwork: android.graphics.Bitmap?) {
+@Composable
+private fun VinylRecord(modifier: Modifier, artwork: Bitmap?) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val radius = size.minDimension / 2f
@@ -225,12 +264,16 @@ private fun VinylRecord(modifier: Modifier, artwork: android.graphics.Bitmap?) {
     }
 }
 
-@androidx.compose.runtime.Composable
+@Composable
 private fun ToneArm(modifier: Modifier) {
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        drawCircle(Color(0xFFB8B4AB), radius = 10.dp.toPx(), center = androidx.compose.ui.geometry.Offset(w * 0.70f, h * 0.12f))
+        drawCircle(
+            Color(0xFFB8B4AB),
+            radius = 10.dp.toPx(),
+            center = androidx.compose.ui.geometry.Offset(w * 0.70f, h * 0.12f)
+        )
         drawLine(
             color = Color(0xFF77736C),
             start = androidx.compose.ui.geometry.Offset(w * 0.70f, h * 0.12f),
@@ -238,29 +281,26 @@ private fun ToneArm(modifier: Modifier) {
             strokeWidth = 5.dp.toPx(),
             cap = androidx.compose.ui.graphics.StrokeCap.Round
         )
-        drawCircle(Color(0xFFB8B4AB), radius = 8.dp.toPx(), center = androidx.compose.ui.geometry.Offset(w * 0.38f, h * 0.83f))
+        drawCircle(
+            Color(0xFFB8B4AB),
+            radius = 8.dp.toPx(),
+            center = androidx.compose.ui.geometry.Offset(w * 0.38f, h * 0.83f)
+        )
     }
 }
 
-@androidx.compose.runtime.Composable
+@Composable
 private fun ControlPill(label: String, modifier: Modifier, onClick: () -> Unit) {
-    androidx.compose.material3.Button(
+    Button(
         onClick = onClick,
         modifier = modifier.height(48.dp),
         shape = RoundedCornerShape(28.dp),
-        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+        colors = ButtonDefaults.buttonColors(
             containerColor = Color(0xFFE1DDD4),
             contentColor = Ink
         ),
-        elevation = androidx.compose.material3.ButtonDefaults.buttonElevation(0.dp)
+        elevation = ButtonDefaults.buttonElevation(0.dp)
     ) {
         Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-    }
-}
-
-@androidx.compose.runtime.Composable
-private fun androidx.compose.material3.TextButtonCompat(label: String, onClick: () -> Unit) {
-    androidx.compose.material3.TextButton(onClick = onClick) {
-        Text(label, color = Muted, fontSize = 12.sp)
     }
 }
