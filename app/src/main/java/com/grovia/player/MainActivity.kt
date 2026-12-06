@@ -328,9 +328,14 @@ private fun ToneArm(
     onToggle: () -> Unit,
     onSeek: (Long) -> Unit
 ) {
+    val progress = if (durationMs > 0L) {
+        (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
     val armAngle by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (needleDown) 13f else 0f,
-        animationSpec = tween(250),
+        targetValue = if (needleDown) 12f + progress * 18f else 0f,
+        animationSpec = tween(180),
         label = "toneArmAngle"
     )
     Box(
@@ -339,18 +344,19 @@ private fun ToneArm(
                 rotationZ = armAngle
                 transformOrigin = TransformOrigin(0.70f, 0.12f)
             }
-            .pointerInput(positionMs, durationMs) {
+            .pointerInput(Unit) {
                 detectTapGestures(onTap = { onToggle() })
             }
-            .pointerInput(positionMs, durationMs) {
+            .pointerInput(durationMs) {
+                var dragPosition = positionMs
                 detectDragGestures(
-                    onDragStart = { },
+                    onDragStart = { dragPosition = positionMs },
                     onDrag = { change, dragAmount ->
                         change.consume()
                         if (durationMs > 0L) {
-                            val next = (positionMs + (dragAmount.x * durationMs / 140f).toLong())
+                            dragPosition = (dragPosition + (dragAmount.x * durationMs / 140f).toLong())
                                 .coerceIn(0L, durationMs)
-                            onSeek(next)
+                            onSeek(dragPosition)
                         }
                     }
                 )
