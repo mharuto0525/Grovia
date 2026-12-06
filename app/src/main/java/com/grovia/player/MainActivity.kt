@@ -220,7 +220,7 @@ private fun GroviaScreen(
                 )
                 ToneArm(
                     modifier = Modifier.align(Alignment.TopEnd).padding(end = 2.dp, top = 14.dp)
-                        .size(112.dp),
+                        .size(140.dp),
                     needleDown = playing,
                     positionMs = positionMs,
                     durationMs = durationMs,
@@ -362,8 +362,8 @@ private fun ToneArm(
             )
             val stylus = if (needleDown) {
                 androidx.compose.ui.geometry.Offset(
-                    w * (0.40f + progress * 0.20f),
-                    h * (0.82f - progress * 0.12f)
+                    w * (0.60f - progress * 0.20f),
+                    h * (0.68f + progress * 0.12f)
                 )
             } else {
                 androidx.compose.ui.geometry.Offset(w * 0.94f, h * 0.45f)
